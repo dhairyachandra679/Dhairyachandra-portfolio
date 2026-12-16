@@ -14,7 +14,6 @@ export const personalInfo = {
   cgpa: "7.50",
   graduationYear: "2027",
   location: "Jamnagar, Gujarat, India",
-  phone: "7984827627",
   languages: ["English", "Hindi", "Gujarati"],
 
   // Hero section messaging
@@ -88,10 +87,6 @@ export const personalInfo = {
     email: {
       address: "dhairyachandra9@gmail.com",
       isConfigured: true
-    },
-    phone: {
-      number: "7984827627",
-      display: "7984827627"
     }
   },
 

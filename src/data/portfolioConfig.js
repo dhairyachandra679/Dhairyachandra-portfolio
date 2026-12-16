@@ -22,7 +22,6 @@ export const defaultPortfolioConfig = {
     profile_image_url: null,
     location: personalInfo.location,
     email: personalInfo.socialLinks.email.address,
-    phone: personalInfo.phone,
     availability_status: personalInfo.availability.status,
     education_summary: `${personalInfo.degree} • ${personalInfo.college}`,
     cgpa: personalInfo.cgpa,
@@ -123,10 +122,9 @@ export const defaultPortfolioConfig = {
     email: personalInfo.socialLinks.email.address,
     linkedin_url: personalInfo.socialLinks.linkedin.url,
     github_url: personalInfo.socialLinks.github.url,
-    phone: personalInfo.phone,
     location: personalInfo.location,
     contact_description:
-      'Seeking Software Developer and IT internship opportunities. Reach out directly via email, LinkedIn, GitHub, or phone.',
+      'Seeking Software Developer and IT internship opportunities. Reach out directly via email, LinkedIn, or GitHub.',
     resume_url: personalInfo.resume.filePath
   }
 };

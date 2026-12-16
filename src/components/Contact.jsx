@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import {
   Mail,
-  Phone,
   MapPin,
   Send,
   Github,
   Linkedin,
   AlertCircle,
-  Loader2
+  CheckCircle2,
+  Loader2,
+  ExternalLink
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePortfolio } from '../context/PortfolioContext';
+import { supabase, isSupabaseConfigured } from '../services/supabase';
 import AnimatedHeading from './AnimatedHeading';
 import { ScrollReveal } from './ScrollReveal';
 import MagneticButton from './MagneticButton';
@@ -31,28 +33,36 @@ export default function Contact() {
 
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submissionStatus, setSubmissionStatus] = useState(null);
+  const [submissionStatus, setSubmissionStatus] = useState(null); // 'success' | 'error' | null
+  const [statusMessage, setStatusMessage] = useState('');
 
   const emailAddress = socialLinks?.email || profile?.email || 'dhairyachandra9@gmail.com';
   const linkedinUrl = socialLinks?.linkedin_url || 'https://www.linkedin.com/in/dhairya-chandra-371820352/';
   const githubUrl = socialLinks?.github_url || 'https://github.com/dhairyachandra679';
-  const rawPhone = socialLinks?.phone || profile?.phone || '7984827627';
-  const phoneNumber = rawPhone === 'XXXXXXX627' ? '7984827627' : rawPhone;
-  const telHref = `tel:${String(phoneNumber).replace(/\s+/g, '')}`;
   const locationText = socialLinks?.location || profile?.location || 'Jamnagar, Gujarat, India';
+
+  const rawDescription =
+    socialLinks?.contact_description ||
+    'Seeking Software Developer and IT internship opportunities. Reach out directly via email, LinkedIn, or GitHub.';
+  const contactDescription = rawDescription
+    .replace(/,\s*GitHub,\s*or phone\.?/i, ', or GitHub.')
+    .replace(/\s*or phone\.?/i, '.');
 
   const validate = () => {
     const newErrors = {};
     if (!formData.name.trim()) {
-      newErrors.name = 'Please provide your name.';
+      newErrors.name = 'Please enter your full name.';
     }
     if (!formData.email.trim()) {
-      newErrors.email = 'Please provide your email address.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = 'Please enter your email address.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       newErrors.email = 'Please enter a valid email address.';
     }
+    if (!formData.subject.trim()) {
+      newErrors.subject = 'Please enter a subject.';
+    }
     if (!formData.message.trim()) {
-      newErrors.message = 'Please write a brief message.';
+      newErrors.message = 'Please write a message.';
     } else if (formData.message.trim().length < 10) {
       newErrors.message = 'Message should be at least 10 characters.';
     }
@@ -61,37 +71,71 @@ export default function Contact() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
+      setErrors((prev) => ({ ...prev, [name]: '' }));
+    }
+    if (submissionStatus) {
+      setSubmissionStatus(null);
+      setStatusMessage('');
     }
   };
 
-  const handleSubmit = (e) => {
+  const buildMailtoHref = () => {
+    const subject = encodeURIComponent(
+      formData.subject.trim() || `[Portfolio Inquiry] Message from ${formData.name.trim() || 'Visitor'}`
+    );
+    const body = encodeURIComponent(
+      `Hello Dhairya,\n\nName: ${formData.name.trim()}\nEmail: ${formData.email.trim()}\n\nMessage:\n${formData.message.trim()}\n\nSent via Dhairya Chandra Portfolio`
+    );
+    return `mailto:${emailAddress}?subject=${subject}&body=${body}`;
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmissionStatus(null);
+    setStatusMessage('');
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
 
+    if (!isSupabaseConfigured || !supabase) {
+      setSubmissionStatus('error');
+      setStatusMessage(
+        `Direct form submission is not configured yet. Please email me directly at ${emailAddress} or open your email app below.`
+      );
+      return;
+    }
+
     setIsSubmitting(true);
+    try {
+      const { error } = await supabase.from('contact_messages').insert([
+        {
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          subject: formData.subject.trim(),
+          message: formData.message.trim()
+        }
+      ]);
 
-    const subject = encodeURIComponent(
-      formData.subject.trim() || `[Portfolio Connect] New message from ${formData.name}`
-    );
-    const body = encodeURIComponent(
-      `Hello Dhairya,\n\nName: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}\n\nSent via Dhairya Chandra Portfolio Website`
-    );
+      if (error) {
+        throw error;
+      }
 
-    const mailtoUrl = `mailto:${emailAddress}?subject=${subject}&body=${body}`;
-
-    setTimeout(() => {
+      setSubmissionStatus('success');
+      setStatusMessage('Thank you! Your message has been sent successfully.');
+      setFormData({ name: '', email: '', subject: '', message: '' });
+    } catch {
+      setSubmissionStatus('error');
+      setStatusMessage(
+        `Unable to submit your message right now. Please email me directly at ${emailAddress} or open your email app below.`
+      );
+    } finally {
       setIsSubmitting(false);
-      window.location.href = mailtoUrl;
-      setSubmissionStatus('mailto-prepared');
-    }, 350);
+    }
   };
 
   return (
@@ -104,7 +148,7 @@ export default function Contact() {
           titlePrefix="Let's Build"
           titleHighlight="Something Great."
           highlightGradient="cyan"
-          description={socialLinks?.contact_description || 'Seeking Software Developer and IT internship opportunities. Reach out directly via email, LinkedIn, GitHub, or phone.'}
+          description={contactDescription}
         />
 
         <div className="contact-grid">
@@ -151,25 +195,14 @@ export default function Contact() {
                     ariaLabel="Open Dhairya Chandra GitHub Profile in new tab"
                   />
 
-                  <div className="contact-subgrid">
-                    <ContactLink
-                      href={telHref}
-                      icon={Phone}
-                      iconColor="#34d399"
-                      label="Phone"
-                      title={phoneNumber}
-                      ariaLabel={`Call ${phoneNumber}`}
-                    />
-
-                    <div className="contact-link-card" style={{ cursor: 'default' }}>
-                      <div className="contact-link-inner">
-                        <div className="contact-link-icon-wrap" style={{ color: '#94a3b8' }}>
-                          <MapPin size={18} />
-                        </div>
-                        <div className="contact-link-text">
-                          <div className="contact-link-label font-mono">Location</div>
-                          <div className="contact-link-title" style={{ fontSize: '0.86rem' }}>{locationText}</div>
-                        </div>
+                  <div className="contact-link-card" style={{ cursor: 'default' }}>
+                    <div className="contact-link-inner">
+                      <div className="contact-link-icon-wrap" style={{ color: '#94a3b8' }}>
+                        <MapPin size={18} />
+                      </div>
+                      <div className="contact-link-text">
+                        <div className="contact-link-label font-mono">Location</div>
+                        <div className="contact-link-title" style={{ fontSize: '0.88rem' }}>{locationText}</div>
                       </div>
                     </div>
                   </div>
@@ -194,7 +227,7 @@ export default function Contact() {
                 Send a Message
               </h3>
               <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '22px' }}>
-                Launch your default email app pre-addressed to{' '}
+                Have an internship opportunity or project inquiry? Send a message below or email{' '}
                 <a
                   href={`mailto:${emailAddress}`}
                   style={{ color: 'var(--accent-primary)', textDecoration: 'underline' }}
@@ -205,14 +238,14 @@ export default function Contact() {
 
               <form onSubmit={handleSubmit} noValidate>
                 <div className="form-group">
-                  <label htmlFor="contact-name" className="form-label">Your Name *</label>
+                  <label htmlFor="contact-name" className="form-label">Full Name *</label>
                   <input
                     id="contact-name"
                     name="name"
                     type="text"
                     value={formData.name}
                     onChange={handleChange}
-                    placeholder="Enter your name"
+                    placeholder="Enter your full name"
                     className={`form-input ${errors.name ? 'input-error' : ''}`}
                     aria-required="true"
                   />
@@ -233,7 +266,7 @@ export default function Contact() {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="contact-email" className="form-label">Your Email Address *</label>
+                  <label htmlFor="contact-email" className="form-label">Email Address *</label>
                   <input
                     id="contact-email"
                     name="email"
@@ -261,7 +294,7 @@ export default function Contact() {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="contact-subject" className="form-label">Subject (Optional)</label>
+                  <label htmlFor="contact-subject" className="form-label">Subject *</label>
                   <input
                     id="contact-subject"
                     name="subject"
@@ -269,8 +302,23 @@ export default function Contact() {
                     value={formData.subject}
                     onChange={handleChange}
                     placeholder="Internship opportunity / Project inquiry"
-                    className="form-input"
+                    className={`form-input ${errors.subject ? 'input-error' : ''}`}
+                    aria-required="true"
                   />
+                  <AnimatePresence>
+                    {errors.subject && (
+                      <motion.div
+                        className="error-text"
+                        initial={prefersReducedMotion ? false : { opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        style={{ display: 'flex', alignItems: 'center', gap: '5px' }}
+                      >
+                        <AlertCircle size={13} />
+                        <span>{errors.subject}</span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 <div className="form-group">
@@ -301,22 +349,50 @@ export default function Contact() {
                 </div>
 
                 <AnimatePresence>
-                  {submissionStatus === 'mailto-prepared' && (
+                  {submissionStatus === 'success' && (
                     <motion.div
+                      role="status"
                       initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.25 }}
-                      className="admin-alert info"
+                      className="admin-alert success"
                       style={{ marginBottom: '16px' }}
                     >
-                      <Mail size={17} style={{ marginTop: '2px', flexShrink: 0 }} />
+                      <CheckCircle2 size={17} style={{ marginTop: '2px', flexShrink: 0 }} />
                       <div>
-                        <strong>Default email client opened.</strong>
-                        <p style={{ marginTop: '2px', fontSize: '0.82rem' }}>
-                          Please review and send the draft from your email app.
-                        </p>
+                        <strong>Message sent.</strong>
+                        <p style={{ marginTop: '2px', fontSize: '0.82rem' }}>{statusMessage}</p>
                       </div>
+                    </motion.div>
+                  )}
+
+                  {submissionStatus === 'error' && (
+                    <motion.div
+                      role="alert"
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.25 }}
+                      className="admin-alert error"
+                      style={{ marginBottom: '16px', flexDirection: 'column', gap: '10px' }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                        <AlertCircle size={17} style={{ marginTop: '2px', flexShrink: 0 }} />
+                        <div>
+                          <strong>Message could not be sent via form.</strong>
+                          <p style={{ marginTop: '2px', fontSize: '0.82rem' }}>{statusMessage}</p>
+                        </div>
+                      </div>
+                      <a
+                        href={buildMailtoHref()}
+                        className="btn-cyber-outline"
+                        style={{ alignSelf: 'flex-start' }}
+                      >
+                        <Mail size={14} />
+                        <span>Open in Email App</span>
+                        <ExternalLink size={13} />
+                      </a>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -331,11 +407,11 @@ export default function Contact() {
                   {isSubmitting ? (
                     <>
                       <Loader2 size={16} className="spin-icon" />
-                      <span>Opening Email App...</span>
+                      <span>Sending Message...</span>
                     </>
                   ) : (
                     <>
-                      <span>Open in Email App</span>
+                      <span>Send Message</span>
                       <Send size={15} className="magnetic-icon" />
                     </>
                   )}
