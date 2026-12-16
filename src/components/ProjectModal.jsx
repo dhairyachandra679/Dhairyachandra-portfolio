@@ -148,7 +148,7 @@ export default function ProjectModal({ project, isOpen, onClose }) {
               </span>
             </div>
 
-            <h2 id="modal-project-title" className="text-gradient-cyber" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', marginBottom: '4px' }}>
+            <h2 id="modal-project-title" className="text-gradient-cyber" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', marginBottom: '4px', paddingRight: '42px' }}>
               {project.name}
             </h2>
             {project.subtitle && (

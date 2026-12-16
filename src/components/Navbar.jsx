@@ -112,12 +112,12 @@ export default function Navbar({ onSectionNavigate }) {
           </ul>
 
           {/* CTA & Mobile Toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="nav-right-group" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <MagneticButton
               as="a"
               href="#contact"
               onClick={(e) => handleNavClick(e, '#contact')}
-              className="btn-primary magnetic-btn-icon-shift"
+              className="btn-primary magnetic-btn-icon-shift nav-cta-btn"
               style={{ padding: '8px 16px', fontSize: '0.84rem' }}
             >
               <span>Let's Talk</span>

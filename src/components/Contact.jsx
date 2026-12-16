@@ -151,7 +151,7 @@ export default function Contact() {
                     ariaLabel="Open Dhairya Chandra GitHub Profile in new tab"
                   />
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                  <div className="contact-subgrid">
                     <ContactLink
                       href={telHref}
                       icon={Phone}
