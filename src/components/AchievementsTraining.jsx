@@ -74,7 +74,7 @@ export default function AchievementsTraining() {
         />
 
         {/* Certificates Grid */}
-        <div className="certificates-grid">
+        <div id="certificates" className="certificates-grid">
           {visibleCertificates.map((cert, idx) => (
             <CertificateCard
               key={cert.id}
